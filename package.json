@@ -1,0 +1,39 @@
+{
+  "name": "fsnb-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for ФСНБ-2022 (ГЭСН) normative rates — offline SQLite + FTS5",
+  "license": "MIT",
+  "author": "Aleksandr Grebeshok",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "fsnb-mcp": "dist/index.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "node --import tsx src/index.ts",
+    "test": "node --test test/**/*.test.mjs",
+    "test:run": "node --test test/**/*.test.mjs",
+    "build:sample": "node scripts/build-sample.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "fsnb",
+    "gesn",
+    "строительство",
+    "смета"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "fast-xml-parser": "^5.2.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.4.0"
+  }
+}
