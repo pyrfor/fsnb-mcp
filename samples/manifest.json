@@ -1,0 +1,9 @@
+{
+  "edition": "ГЭСН-2022 доп. № 18",
+  "release_date": "19.05.2026",
+  "record_count": 10,
+  "sha256": "7bdee87b169ccd969942302cfaa4395f7e5eebe60612d36586d6d6e0fecf52b7",
+  "ingest_script": "ingest/fgiscs-xml.mjs@0.1.0",
+  "data_status": "sample",
+  "generated_at": "2026-07-19T17:16:54.084Z"
+}
