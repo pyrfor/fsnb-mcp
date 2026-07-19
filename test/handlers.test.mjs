@@ -17,8 +17,14 @@ import {
 } from '../dist/handlers.js'
 import { setDbPathForTests, resetDb } from '../dist/store/db.js'
 
-const XML_PATH =
-  '/private/tmp/claude-501/-Users-aleksandrgrebeshok--soul/f08c2d65-6725-43cd-92be-02c38215442f/scratchpad/fsnb/download/GESNmr.xml'
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+
+const XML_CANDIDATES = [
+  join(homedir(), '.fsnb-mcp/src-xml/ГЭСНмр.xml'),
+  '/private/tmp/claude-501/-Users-aleksandrgrebeshok--soul/f08c2d65-6725-43cd-92be-02c38215442f/scratchpad/fsnb/download/GESNmr.xml',
+]
+const XML_PATH = XML_CANDIDATES.find((p) => existsSync(p)) ?? XML_CANDIDATES[0]
 
 function withTempSample(run) {
   const dir = mkdtempSync(join(tmpdir(), 'fsnb-mcp-'))
@@ -121,4 +127,54 @@ test('fsnb_rate_composition returns labor resources', async () => {
     assert.ok(comp.labor.length > 0)
     assert.ok(comp.labor[0].qty_per_unit > 0)
   })
+})
+
+/**
+ * Full-base smoke: requires ~/.fsnb-mcp/data/fsnb.sqlite with data_status=full.
+ * Skips cleanly on CI / machines without the offline dataset.
+ */
+test('full base: validate_code finds GESN code; meta data_status=full', async (t) => {
+  const fullDb = join(homedir(), '.fsnb-mcp/data/fsnb.sqlite')
+  const fullMf = join(homedir(), '.fsnb-mcp/data/manifest.json')
+  if (!existsSync(fullDb) || !existsSync(fullMf)) {
+    t.skip('full FSNB database not present (~/.fsnb-mcp/data)')
+    return
+  }
+
+  const mf = JSON.parse(readFileSync(fullMf, 'utf-8'))
+  if (mf.data_status !== 'full') {
+    t.skip(`data_status is ${mf.data_status}, need full`)
+    return
+  }
+
+  const prevDb = process.env.FSNB_DB
+  const prevDataDir = process.env.FSNB_DATA_DIR
+  process.env.FSNB_DB = fullDb
+  process.env.FSNB_DATA_DIR = join(homedir(), '.fsnb-mcp/data')
+  resetHandlersDb()
+  setDbPathForTests(fullDb)
+
+  try {
+    const db = new DatabaseSync(fullDb, { readOnly: true })
+    const row = db
+      .prepare(`SELECT code FROM rates WHERE base_type = 'ГЭСН' LIMIT 1`)
+      .get()
+    db.close()
+    assert.ok(row?.code, 'expected at least one ГЭСН rate')
+
+    const validated = JSON.parse(await handleValidateCode({ work_code: row.code }))
+    assert.equal(validated.exists, true, `code ${row.code} from ГЭСН must exist`)
+
+    // Prefer a code that is NOT from the tiny GESNmr sample set if possible
+    const meta = JSON.parse(await handleMeta({}))
+    assert.equal(meta.data_status, 'full')
+    assert.ok(meta.manifest.record_count >= 40000)
+  } finally {
+    if (prevDb === undefined) delete process.env.FSNB_DB
+    else process.env.FSNB_DB = prevDb
+    if (prevDataDir === undefined) delete process.env.FSNB_DATA_DIR
+    else process.env.FSNB_DATA_DIR = prevDataDir
+    resetDb()
+    resetHandlersDb()
+  }
 })

@@ -44,6 +44,7 @@ export type SearchResult = {
   name: string
   unit: string
   score: number
+  base_type?: string
 }
 
 export type RateGetResult = {

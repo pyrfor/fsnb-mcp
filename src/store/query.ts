@@ -2,12 +2,50 @@ import type { Composition, CompositionItem, Manifest, Rate, SearchResult, Valida
 import { UNIT_NAMES } from '../types.js'
 import { getDb } from './db.js'
 
+/** Prefer main construction collection when bare code collides across BaseType. */
+const BASE_TYPE_PRIORITY = ['ГЭСН', 'ГЭСНр', 'ГЭСНм', 'ГЭСНп', 'ГЭСНмр']
+
+/**
+ * Optional collection-specific prefixes. Bare `gesn:` is a consumer namespace
+ * (СтройФакт), not BaseType=ГЭСН — strip only, no base filter.
+ */
+const BASE_PREFIXES: Array<{ prefix: string; baseType: string }> = [
+  { prefix: 'gesnmr:', baseType: 'ГЭСНмр' },
+  { prefix: 'gesnm:', baseType: 'ГЭСНм' },
+  { prefix: 'gesnp:', baseType: 'ГЭСНп' },
+  { prefix: 'gesnr:', baseType: 'ГЭСНр' },
+  // note: plain gesn: handled separately (namespace strip, no base_type filter)
+]
+
+export type NormalizedWorkCode = {
+  code: string
+  baseType?: string
+}
+
 export function normalizeWorkCode(input: string): string {
+  return normalizeWorkCodeParts(input).code
+}
+
+export function normalizeWorkCodeParts(input: string): NormalizedWorkCode {
   const trimmed = input.trim()
   const lower = trimmed.toLowerCase()
-  if (lower.startsWith('gesn:')) return trimmed.slice(5)
-  if (lower.startsWith('ksi:')) return trimmed.slice(4)
-  return trimmed
+
+  if (lower.startsWith('ksi:')) {
+    return { code: trimmed.slice(4) }
+  }
+
+  // Longer collection prefixes first (gesnmr before gesnm)
+  for (const { prefix, baseType } of BASE_PREFIXES) {
+    if (lower.startsWith(prefix)) {
+      return { code: trimmed.slice(prefix.length), baseType }
+    }
+  }
+
+  if (lower.startsWith('gesn:')) {
+    return { code: trimmed.slice(5) }
+  }
+
+  return { code: trimmed }
 }
 
 type RateRow = {
@@ -53,10 +91,33 @@ function rowToRate(row: RateRow): Rate {
   }
 }
 
+function pickPreferredRate(rows: RateRow[]): RateRow | undefined {
+  if (rows.length === 0) return undefined
+  if (rows.length === 1) return rows[0]
+
+  const ranked = [...rows].sort((a, b) => {
+    const ia = BASE_TYPE_PRIORITY.indexOf(a.base_type)
+    const ib = BASE_TYPE_PRIORITY.indexOf(b.base_type)
+    const ra = ia === -1 ? 99 : ia
+    const rb = ib === -1 ? 99 : ib
+    return ra - rb
+  })
+  return ranked[0]
+}
+
 export function getRateByCode(workCode: string): Rate | null {
-  const code = normalizeWorkCode(workCode)
+  const { code, baseType } = normalizeWorkCodeParts(workCode)
   const db = getDb()
-  const row = db.prepare('SELECT * FROM rates WHERE code = ?').get(code) as RateRow | undefined
+
+  if (baseType) {
+    const row = db
+      .prepare('SELECT * FROM rates WHERE code = ? AND base_type = ?')
+      .get(code, baseType) as RateRow | undefined
+    return row ? rowToRate(row) : null
+  }
+
+  const rows = db.prepare('SELECT * FROM rates WHERE code = ?').all(code) as RateRow[]
+  const row = pickPreferredRate(rows)
   return row ? rowToRate(row) : null
 }
 
@@ -68,16 +129,22 @@ export function searchRates(query: string, fuzzy = false, limit = 20): SearchRes
     const pattern = `%${query.replace(/[%_]/g, '')}%`
     const rows = db
       .prepare(
-        `SELECT code, name, unit FROM rates
+        `SELECT code, name, unit, base_type FROM rates
          WHERE name LIKE ? OR code LIKE ? OR content_text LIKE ?
          LIMIT ?`,
       )
-      .all(pattern, pattern, pattern, capped) as Array<{ code: string; name: string; unit: string }>
+      .all(pattern, pattern, pattern, capped) as Array<{
+      code: string
+      name: string
+      unit: string
+      base_type: string
+    }>
     return rows.map((r, i) => ({
       work_code: r.code,
       name: r.name,
       unit: r.unit,
       score: 1 - i * 0.01,
+      base_type: r.base_type,
     }))
   }
 
@@ -92,35 +159,43 @@ export function searchRates(query: string, fuzzy = false, limit = 20): SearchRes
 
   const rows = db
     .prepare(
-      `SELECT r.code, r.name, r.unit, bm25(rates_fts) AS score
+      `SELECT r.code, r.name, r.unit, r.base_type, bm25(rates_fts) AS score
        FROM rates_fts
        JOIN rates r ON r.rowid = rates_fts.rowid
        WHERE rates_fts MATCH ?
        ORDER BY score
        LIMIT ?`,
     )
-    .all(ftsQuery, capped) as Array<{ code: string; name: string; unit: string; score: number }>
+    .all(ftsQuery, capped) as Array<{
+    code: string
+    name: string
+    unit: string
+    base_type: string
+    score: number
+  }>
 
   return rows.map((r) => ({
     work_code: r.code,
     name: r.name,
     unit: r.unit,
     score: r.score,
+    base_type: r.base_type,
   }))
 }
 
 export function getComposition(workCode: string): Composition | null {
-  const code = normalizeWorkCode(workCode)
-  const db = getDb()
-  const exists = db.prepare('SELECT 1 FROM rates WHERE code = ?').get(code)
-  if (!exists) return null
+  const rate = getRateByCode(workCode)
+  if (!rate) return null
 
+  const db = getDb()
   const rows = db
     .prepare(
       `SELECT resource_type, resource_code, resource_name, unit, qty_per_unit
-       FROM resources WHERE work_code = ? ORDER BY id`,
+       FROM resources
+       WHERE work_code = ? AND work_base_type = ?
+       ORDER BY id`,
     )
-    .all(code) as ResourceRow[]
+    .all(rate.code, rate.base_type) as ResourceRow[]
 
   const composition: Composition = { labor: [], machines: [], materials: [] }
   for (const row of rows) {

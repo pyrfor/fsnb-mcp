@@ -12,9 +12,24 @@ import { readFileSync, mkdirSync } from 'node:fs'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
 
-const DEFAULT_XML = join(
+const DEFAULT_XML_CANDIDATES = [
+  join(process.env.HOME ?? '', '.fsnb-mcp/src-xml/ГЭСНмр.xml'),
   '/private/tmp/claude-501/-Users-aleksandrgrebeshok--soul/f08c2d65-6725-43cd-92be-02c38215442f/scratchpad/fsnb/download/GESNmr.xml',
-)
+]
+
+function resolveDefaultXml() {
+  for (const p of DEFAULT_XML_CANDIDATES) {
+    try {
+      readFileSync(p, { flag: 'r' })
+      return p
+    } catch {
+      /* try next */
+    }
+  }
+  return DEFAULT_XML_CANDIDATES[0]
+}
+
+const DEFAULT_XML = resolveDefaultXml()
 
 // First norms + diverse ones (labor-only, machines, materials-heavy)
 const SAMPLE_CODES = new Set([
