@@ -21,8 +21,8 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 
 const XML_CANDIDATES = [
+  ...(process.env.FSNB_SRC_XML ? [process.env.FSNB_SRC_XML] : []),
   join(homedir(), '.fsnb-mcp/src-xml/ГЭСНмр.xml'),
-  '/private/tmp/claude-501/-Users-aleksandrgrebeshok--soul/f08c2d65-6725-43cd-92be-02c38215442f/scratchpad/fsnb/download/GESNmr.xml',
 ]
 const XML_PATH = XML_CANDIDATES.find((p) => existsSync(p)) ?? XML_CANDIDATES[0]
 

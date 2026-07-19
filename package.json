@@ -35,5 +35,10 @@
     "@types/node": "^22.0.0",
     "tsx": "^4.0.0",
     "typescript": "^5.4.0"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pyrfor/fsnb-mcp.git"
+  },
+  "homepage": "https://github.com/pyrfor/fsnb-mcp"
 }
