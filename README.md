@@ -2,15 +2,30 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 
-MCP-сервер для офлайн-доступа к нормам ФСНБ-2022 (ГЭСН) через SQLite + FTS5. Данные — из официального набора открытых данных ФГИС ЦС; сервер только читает локальную базу, в сеть не ходит.
+**Offline MCP access to official Russian construction norms (ФСНБ-2022 / ГЭСН).**  
+Agents look up rates, search text, and pull resource composition from a local SQLite DB — no network after ingest.
 
-### Быстрый старт
+## Proof — five tools
+
+| Tool | Job |
+|------|-----|
+| `fsnb_rate_get` | Rate by code (`gesn:01-01-001-01` or `01-01-001-01`) |
+| `fsnb_search` | Full-text search (FTS5, Cyrillic) |
+| `fsnb_rate_composition` | Labor / machines / materials consumption norms |
+| `fsnb_validate_code` | Does this code exist? |
+| `fsnb_meta` | Manifest + legal basis for the data set |
+
+Sample DB ships with **10 real rates**. Full base is built locally from FGISC XML (not vendored in the npm package).
+
+## First use
 
 ```bash
 npm install && npm run build && npm run build:sample
 ```
 
-Подключение к MCP-клиенту:
+Requires **Node.js ≥ 22** (`node:sqlite` + FTS5).
+
+MCP client config:
 
 ```json
 {
@@ -26,31 +41,25 @@ npm install && npm run build && npm run build:sample
 }
 ```
 
-Переменные окружения:
-- `FSNB_DB` — прямой путь к sqlite (приоритет)
-- `FSNB_DATA_DIR` — каталог данных (по умолчанию `~/.fsnb-mcp/data`, файл `fsnb.sqlite`)
+Env:
 
-### Инструменты (5)
+- `FSNB_DB` — path to sqlite (wins)
+- `FSNB_DATA_DIR` — data dir (default `~/.fsnb-mcp/data`, file `fsnb.sqlite`)
 
-| Инструмент | Назначение |
-|---|---|
-| `fsnb_rate_get` | Норма по коду (`gesn:01-01-001-01` или `01-01-001-01`) |
-| `fsnb_search` | Полнотекстовый поиск (FTS5, кириллица) |
-| `fsnb_rate_composition` | Состав ресурсов: труд, машины, материалы (нормы расхода) |
-| `fsnb_validate_code` | Проверка существования кода |
-| `fsnb_meta` | Метаданные, manifest, правовая основа |
+Full DB after downloading FGISC open data: `node scripts/ingest/fgiscs-xml.mjs`.
 
-### Данные и атрибуция
+## Data & attribution (required)
 
-Нормативные данные получены из официального набора открытых данных ФГИС ЦС «ФСНБ-2022» (Минстрой России): https://fgiscs.minstroyrf.ru/opendata/7707082071-fsnb
+Normative data comes from the official FGISC open-data set **«ФСНБ-2022»** (Minstroy):  
+https://fgiscs.minstroyrf.ru/opendata/7707082071-fsnb
 
-**Условие использования данных:** использование, включая коммерческое, разрешено **при условии ссылки на первоисточник** (портал ФГИС ЦС, ссылка выше).
+**Use (including commercial) is allowed only with attribution** to that portal.
 
-**Правовая опора для ПО:** письмо Минстроя России от 08.02.2021 №4350-ИТ/09 — законодательство не содержит запретов на разработку программного обеспечения для автоматизации сметной документации на основе нормативов ФРСН/ФГИС ЦС.
+Software legal basis: Minstroy letter №4350-ИТ/09 (2021-02-08) — no ban on software that automates estimate docs from FRSN/FGISC norms.
 
-В репозитории — только образец `samples/sample.sqlite` (10 реальных норм). Полная база собирается локально скриптом `scripts/ingest/fgiscs-xml.mjs`.
+The server is **read-only** and does not call the network at runtime.
 
-### Разработка
+## Develop
 
 ```bash
 npm install
@@ -59,20 +68,12 @@ npm test
 npm run build:sample
 ```
 
-Требования: Node.js ≥ 22 (`node:sqlite` + FTS5).
-
 ## License
 
-MIT (код). Данные ФСНБ лицензируются отдельно — см. раздел «Данные и атрибуция».
+MIT (code). FSNB data is licensed separately — see **Data & attribution**.
 
 ---
 
-## English (short)
+## Русский (кратко)
 
-MCP server for offline read-only access to Russian construction normative rates (FSNB-2022 / GESN) via SQLite + FTS5. Data from official FGISC open data ([Minstroy portal](https://fgiscs.minstroyrf.ru/opendata/7707082071-fsnb)); **attribution required**. Legal basis for software use: Minstroy letter №4350-ИТ/09 (2021-02-08). Code: MIT.
-
-```bash
-npm install && npm run build && npm run build:sample
-```
-
-Set `FSNB_DB` to your sqlite path. Five tools: `fsnb_rate_get`, `fsnb_search`, `fsnb_rate_composition`, `fsnb_validate_code`, `fsnb_meta`.
+MCP-сервер для **офлайн** доступа к нормам ФСНБ-2022 (ГЭСН) через SQLite + FTS5. Данные — из открытого набора ФГИС ЦС; **ссылка на первоисточник обязательна**. Пять инструментов в таблице выше. Код — MIT; данные — по условиям портала Минстроя.
