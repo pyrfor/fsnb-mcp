@@ -1,6 +1,6 @@
 {
   "name": "fsnb-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MCP server for ФСНБ-2022 (ГЭСН) normative rates — offline SQLite + FTS5",
   "license": "MIT",
   "author": "Aleksandr Grebeshok",
@@ -28,8 +28,8 @@
     "смета"
   ],
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.0",
-    "fast-xml-parser": "^5.2.5"
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "fast-xml-parser": "^5.10.1"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
